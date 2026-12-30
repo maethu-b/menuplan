@@ -20,7 +20,7 @@
 
   // ---------- Speicher (lokal auf dem Gerät) ----------
   function defaultState() {
-    return { version: 1, recipes: [], plan: {}, shopping: [],
+    return { version: 1, recipes: [], plan: {}, shopping: [], memo: [],
       settings: { people: 2, catOrder: CATEGORIES.map(function (c) { return c.id; }), catOverrides: {} } };
   }
   // Gespeicherte oder importierte Daten auf erwartete Typen zurechtstutzen.
@@ -72,6 +72,7 @@
       recipes: (Array.isArray(s.recipes) ? s.recipes : []).filter(function (r) { return r && typeof r === 'object'; }).map(cleanRecipe),
       plan: cleanPlan(s.plan),
       shopping: (Array.isArray(s.shopping) ? s.shopping : []).filter(function (i) { return i && typeof i === 'object' && i.name; }).map(cleanItem),
+      memo: (Array.isArray(s.memo) ? s.memo : []).filter(function (i) { return i && typeof i === 'object' && i.name; }).map(cleanItem),
       settings: { people: int(st.people, d.settings.people, 1, 20), catOrder: Array.isArray(st.catOrder) ? st.catOrder : d.settings.catOrder,
         catOverrides: overrides, samplesRemoved: !!st.samplesRemoved, catSplit: !!st.catSplit }
     };
@@ -142,10 +143,17 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
   }
   function updateBadge() {
-    const n = state.shopping.filter(function (i) { return !i.checked; }).length;
-    const b = $('#shopBadge');
-    b.hidden = n === 0; b.textContent = n;
+    [['shopBadge', state.shopping], ['memoBadge', state.memo]].forEach(function (x) {
+      const n = x[1].filter(function (i) { return !i.checked; }).length;
+      const b = $('#' + x[0]);
+      if (b) { b.hidden = n === 0; b.textContent = n; }
+    });
   }
+  // Einkaufsliste und Merkliste teilen sich den Code; «kind» sagt, welche gemeint ist
+  function listOf(kind) { return kind === 'memo' ? state.memo : state.shopping; }
+  function setList(kind, arr) { if (kind === 'memo') state.memo = arr; else state.shopping = arr; }
+  function curKind() { return ui.tab === 'memo' ? 'memo' : 'shop'; }
+  const LIST_NAME = { shop: 'Einkaufsliste', memo: 'Merkliste' };
 
   // ---------- Dialog (unten einfahrendes Blatt, Android-Zurück schliesst es) ----------
   let modalOpen = false;
@@ -171,10 +179,11 @@
   // ---------- Bildschirme ----------
   function render() {
     document.querySelectorAll('.bottomnav button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === ui.tab); });
-    $('#viewTitle').textContent = { plan: 'Wochenplan', recipes: 'Rezepte', shop: 'Einkaufsliste' }[ui.tab];
+    if (['plan', 'recipes', 'memo', 'shop'].indexOf(ui.tab) < 0) ui.tab = 'plan';
+    $('#viewTitle').textContent = { plan: 'Wochenplan', recipes: 'Rezepte', memo: 'Merkliste', shop: 'Einkaufsliste' }[ui.tab];
     if (ui.tab === 'plan') view.innerHTML = renderPlan();
     else if (ui.tab === 'recipes') view.innerHTML = renderRecipes();
-    else view.innerHTML = renderShop();
+    else view.innerHTML = renderList(curKind());
     updateBadge();
   }
 
@@ -254,19 +263,22 @@
     }).join('');
   }
 
-  function renderShop() {
-    const items = state.shopping;
-    let h = '<div class="addbar"><input type="text" id="addName" placeholder="Artikel hinzufügen, z.B. 2 l Milch" enterkeyhint="done" autocomplete="off">' +
+  function renderList(kind) {
+    const items = listOf(kind);
+    const memo = kind === 'memo';
+    let h = '<div class="addbar"><input type="text" id="addName" placeholder="' + (memo ? 'Merken, z.B. Batterien' : 'Artikel hinzufügen, z.B. 2 l Milch') + '" enterkeyhint="done" autocomplete="off">' +
       '<button class="btn primary" data-a="addItem" aria-label="Hinzufügen">+</button>' +
       '<select id="addCat" aria-label="Kategorie">' + catOptions('sonstiges') + '</select></div>' +
-      '<div class="btn-row"><button class="btn small" data-a="shareShop"' + (items.some(function (i) { return !i.checked; }) ? '' : ' disabled') + '>Liste teilen</button>' +
-      '<button class="btn small" data-a="pasteShop">Liste einfügen</button></div>';
+      '<div class="btn-row"><button class="btn small" data-a="shareList"' + (items.some(function (i) { return !i.checked; }) ? '' : ' disabled') + '>Liste teilen</button>' +
+      '<button class="btn small" data-a="pasteList">Liste einfügen</button></div>';
     if (!items.length) {
-      return h + '<div class="empty">Die Liste ist leer.<br>Im Wochenplan «Einkaufsliste erstellen» tippen oder oben eigene Artikel wie Abwaschmittel hinzufügen.</div>';
+      return h + (memo
+        ? '<div class="empty">Die Merkliste ist leer.<br>Hier notierst du, was du irgendwann kaufen willst, z.B. Winterschuhe oder Glühbirnen. Mit dem Wagen-Symbol kommt ein Artikel in die Einkaufsliste.</div>'
+        : '<div class="empty">Die Liste ist leer.<br>Im Wochenplan «Einkaufsliste erstellen» tippen, Artikel von der Merkliste holen oder oben eigene Artikel hinzufügen.</div>');
     }
     const done = items.filter(function (i) { return i.checked; }).length;
-    h += '<div class="row"><span class="muted">' + done + ' von ' + items.length + ' erledigt</span><span class="spacer"></span>' +
-      '<button class="btn small' + (ui.wake ? ' soft' : '') + '" data-a="wake">' + (ui.wake ? 'Bildschirm bleibt an' : 'Bildschirm anlassen') + '</button></div>' +
+    h += '<div class="row"><span class="muted">' + done + ' von ' + items.length + (memo ? ' abgehakt' : ' erledigt') + '</span><span class="spacer"></span>' +
+      (memo ? '' : '<button class="btn small' + (ui.wake ? ' soft' : '') + '" data-a="wake">' + (ui.wake ? 'Bildschirm bleibt an' : 'Bildschirm anlassen') + '</button>') + '</div>' +
       '<div class="progress"><div style="width:' + Math.round(done / items.length * 100) + '%"></div></div>';
     const groups = L.groupByCategory(items, state.settings.catOrder);
     // Fertig abgehakte Kategorien ans Ende
@@ -278,7 +290,7 @@
       const c = CAT[g.cat] || CAT.sonstiges;
       const open = g.items.filter(function (i) { return !i.checked; }).length;
       h += '<div class="cat-head"><i class="dot" style="background:' + c.color + '"></i>' + esc(c.label) +
-        ' <span class="muted">' + (open ? open + ' offen' : 'erledigt') + '</span></div>';
+        ' <span class="muted">' + (open ? open + ' offen' : (memo ? 'abgehakt' : 'erledigt')) + '</span></div>';
       g.items.forEach(function (i) {
         const sub = [];
         if (i.qty != null) sub.push(esc(L.formatQty(i.qty, i.unit)));
@@ -286,12 +298,38 @@
         h += '<div class="item' + (i.checked ? ' done' : '') + '" data-a="toggle" data-id="' + i.id + '" role="checkbox" aria-checked="' + !!i.checked + '">' +
           '<div class="check">' + (i.checked ? '&#10003;' : '') + '</div>' +
           '<div class="txt"><div class="nm">' + esc(i.name) + '</div>' + (sub.length ? '<div class="qt">' + sub.join(' &middot; ') + '</div>' : '') + '</div>' +
+          (memo ? '<button class="icon-btn move" data-a="moveToShop" data-id="' + i.id + '" aria-label="In die Einkaufsliste verschieben" title="In die Einkaufsliste">' +
+            '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4H2V2h4.6l.9 2H21l-3.4 8H8.1l-.9 2H19v2H4l2.2-4.3z"/></svg></button>' : '') +
           '<button class="icon-btn" data-a="editItem" data-id="' + i.id + '" aria-label="Bearbeiten">&#8943;</button></div>';
       });
     });
-    h += '<div class="btn-row" style="margin-top:18px"><button class="btn" data-a="clearDone">Erledigte entfernen</button>' +
+    if (memo) {
+      h += '<div class="btn-row" style="margin-top:18px"><button class="btn primary" data-a="moveCheckedToShop"' + (done ? '' : ' disabled') + '>Abgehakte in Einkaufsliste</button>' +
+        '<button class="btn soft" data-a="moveAllToShop">Alle in Einkaufsliste</button></div>' +
+        '<div class="muted" style="margin:-4px 0 8px">Abhaken, was du jetzt kaufen willst, dann «Abgehakte in Einkaufsliste».</div>';
+    }
+    h += '<div class="btn-row" style="margin-top:' + (memo ? '8' : '18') + 'px">' + (memo ? '' : '<button class="btn" data-a="clearDone">Erledigte entfernen</button>') +
       '<button class="btn danger" data-a="clearAll">Alles löschen</button></div>';
     return h;
+  }
+
+  // Artikel von der Merkliste in die Einkaufsliste: gleicher offener Artikel wird zusammengezählt statt doppelt geführt
+  function moveToShop(ids) {
+    const idset = new Set(ids);
+    const moving = state.memo.filter(function (i) { return idset.has(i.id); });
+    if (!moving.length) return 0;
+    moving.forEach(function (m) {
+      const key = L.itemKey(m.name, m.unit);
+      const same = state.shopping.find(function (s) { return !s.checked && L.itemKey(s.name, s.unit) === key; });
+      if (same) {
+        if (same.qty != null && m.qty != null && same.unit === m.unit) same.qty = Math.round((same.qty + m.qty) * 100) / 100;
+        return;
+      }
+      state.shopping.push({ id: uid(), key: key, name: m.name, qty: m.qty, unit: m.unit, cat: m.cat, from: [], source: 'manual', checked: false });
+    });
+    state.memo = state.memo.filter(function (i) { return !idset.has(i.id); });
+    save();
+    return moving.length;
   }
 
   // ---------- Dialoge ----------
@@ -432,29 +470,31 @@
   }
 
   function editItem(id) {
-    const i = state.shopping.find(function (x) { return x.id === id; });
+    const i = listOf(curKind()).find(function (x) { return x.id === id; });
     if (!i) return;
-    ui.editItemId = id;
+    ui.editItemId = id; ui.editKind = curKind();
     openModal('Artikel bearbeiten',
       '<label class="field"><span>Artikel</span><input type="text" id="itName" value="' + esc(i.name) + '"></label>' +
       '<label class="field"><span>Menge (z.B. «500 g», «2 Stk», leer lassen)</span><input type="text" id="itQty" value="' + esc(i.qty != null ? L.formatQty(i.qty, i.unit) : '') + '"></label>' +
       '<label class="field"><span>Kategorie</span><select id="itCat">' + catOptions(i.cat) + '</select></label>' +
       '<div class="muted" style="margin-bottom:12px">Eine geänderte Kategorie merkt sich die App für diesen Artikel.</div>' +
-      '<div class="btn-row"><button class="btn primary" data-a="saveItem">Speichern</button><button class="btn danger" data-a="delItem">Löschen</button></div>');
+      '<div class="btn-row"><button class="btn primary" data-a="saveItem">Speichern</button>' +
+      (curKind() === 'memo' ? '<button class="btn soft" data-a="moveEditedToShop">In Einkaufsliste</button>' : '<button class="btn soft" data-a="moveEditedToMemo">Auf Merkliste</button>') +
+      '<button class="btn danger" data-a="delItem">Löschen</button></div>');
   }
 
   function openSettings() {
     const h = '<label class="field"><span>Personen im Haushalt (Standard-Portionen im Plan)</span>' +
       '<input type="number" id="setPeople" min="1" max="20" inputmode="numeric" value="' + state.settings.people + '"></label>' +
       '<h3 style="margin:16px 0 4px">Reihenfolge im Laden</h3>' +
-      '<div class="muted" style="margin-bottom:8px">So ist die Einkaufsliste sortiert. Ordne die Kategorien nach deinem Weg durch den Laden.</div>' +
+      '<div class="muted" style="margin-bottom:8px">So sind Einkaufsliste und Merkliste sortiert. Ordne die Kategorien nach deinem Weg durch den Laden.</div>' +
       '<div class="card catorder" id="catOrder">' + catOrderHtml() + '</div>' +
       '<h3 style="margin:16px 0 4px">Daten</h3>' +
       '<div class="muted" style="margin-bottom:8px">Alle Daten liegen nur auf diesem Handy. Ein Backup schützt vor Verlust, z.B. beim Gerätewechsel auf das S26.</div>' +
       '<div class="btn-row"><button class="btn" data-a="export">Backup exportieren</button><button class="btn" data-a="importBtn">Backup importieren</button></div>' +
       '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
       '<div class="btn-row"><button class="btn danger" data-a="wipe">Alle Daten löschen</button></div>' +
-      '<p class="muted">Menüplan Version 1.6 &middot; ' + state.recipes.length + ' Rezepte</p>';
+      '<p class="muted">Menüplan Version 1.7 &middot; ' + state.recipes.length + ' Rezepte</p>';
     openModal('Einstellungen', h);
   }
   function catOrderHtml() {
@@ -482,10 +522,10 @@
   }
   function openPaste(kind) {
     ui.pasteKind = kind;
-    const hint = kind === 'shop'
+    const hint = kind !== 'recipe'
       ? 'Nachricht mit der Liste hier einfügen (lange tippen > Einfügen). Eine Zeile pro Artikel, z.B. «2 l Milch». Überschriften wie «Gemüse & Früchte:» werden als Kategorie übernommen.'
       : 'Geteiltes Rezept hier einfügen. Erste Zeile ist der Name, nach «Zutaten:» eine Zutat pro Zeile, nach «Zubereitung:» der Text.';
-    openModal(kind === 'shop' ? 'Liste einfügen' : 'Rezept einfügen',
+    openModal(kind !== 'recipe' ? LIST_NAME[kind] + ': Liste einfügen' : 'Rezept einfügen',
       '<div class="muted" style="margin-bottom:8px">' + hint + '</div>' +
       '<textarea id="pasteText" rows="12" placeholder="Hier einfügen"></textarea>' +
       '<div class="btn-row" style="margin-top:10px"><button class="btn primary" data-a="pasteApply">Übernehmen</button><button class="btn" data-a="close">Abbrechen</button></div>');
@@ -493,18 +533,19 @@
   function applyPaste() {
     const text = $('#pasteText').value;
     if (!text.trim()) { toast('Zuerst Text einfügen'); return; }
-    if (ui.pasteKind === 'shop') {
+    if (ui.pasteKind !== 'recipe') {
+      const kind = ui.pasteKind, list = listOf(kind);
       const items = L.parseShoppingText(text, state.settings.catOverrides);
-      const openKeys = new Set(state.shopping.filter(function (i) { return !i.checked; }).map(function (i) { return i.key; }));
+      const openKeys = new Set(list.filter(function (i) { return !i.checked; }).map(function (i) { return i.key; }));
       let n = 0;
       items.forEach(function (p) {
         const key = L.itemKey(p.name, p.unit);
         if (openKeys.has(key)) return; // steht schon offen auf der Liste
         openKeys.add(key);
-        state.shopping.push({ id: uid(), key: key, name: p.name, qty: p.qty, unit: p.unit, cat: p.cat, from: [], source: 'manual', checked: false });
+        list.push({ id: uid(), key: key, name: p.name, qty: p.qty, unit: p.unit, cat: p.cat, from: [], source: 'manual', checked: false });
         n++;
       });
-      save(); closeModal(); ui.tab = 'shop'; render();
+      save(); closeModal(); ui.tab = kind; render();
       toast(n ? n + ' Artikel übernommen' : 'Nichts Neues, alles schon auf der Liste');
     } else {
       const d = L.parseRecipeText(text, state.settings.catOverrides);
@@ -904,7 +945,7 @@
 
     // Einkaufsliste
     toggle: function (el) {
-      const i = state.shopping.find(function (x) { return x.id === el.dataset.id; });
+      const i = listOf(curKind()).find(function (x) { return x.id === el.dataset.id; });
       if (!i) return;
       i.checked = !i.checked;
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* egal */ } }
@@ -913,7 +954,7 @@
     addItem: function () { addItem(); },
     editItem: function (el) { editItem(el.dataset.id); },
     saveItem: function () {
-      const i = state.shopping.find(function (x) { return x.id === ui.editItemId; });
+      const i = listOf(ui.editKind).find(function (x) { return x.id === ui.editItemId; });
       if (!i) return;
       const name = $('#itName').value.trim();
       if (!name) { toast('Bitte einen Namen eingeben'); return; }
@@ -927,24 +968,52 @@
       save(); closeModal(); render();
     },
     delItem: function () {
-      state.shopping = state.shopping.filter(function (x) { return x.id !== ui.editItemId; });
+      setList(ui.editKind, listOf(ui.editKind).filter(function (x) { return x.id !== ui.editItemId; }));
       save(); closeModal(); render();
     },
     clearDone: function () {
-      const n = state.shopping.filter(function (i) { return i.checked; }).length;
+      const k = curKind(), list = listOf(k);
+      const n = list.filter(function (i) { return i.checked; }).length;
       if (!n) { toast('Noch nichts abgehakt'); return; }
-      state.shopping = state.shopping.filter(function (i) { return !i.checked; });
+      setList(k, list.filter(function (i) { return !i.checked; }));
       save(); render(); toast(n + ' erledigte Artikel entfernt');
     },
     clearAll: function () {
-      if (!confirm('Ganze Einkaufsliste löschen?')) return;
-      state.shopping = []; save(); render();
+      const k = curKind();
+      if (!confirm('Ganze ' + LIST_NAME[k] + ' löschen?')) return;
+      setList(k, []); save(); render();
+    },
+    moveToShop: function (el) {
+      const it = state.memo.find(function (x) { return x.id === el.dataset.id; });
+      if (moveToShop([el.dataset.id])) { render(); toast((it ? it.name : 'Artikel') + ' ist in der Einkaufsliste'); }
+    },
+    moveCheckedToShop: function () {
+      const n = moveToShop(state.memo.filter(function (i) { return i.checked; }).map(function (i) { return i.id; }));
+      render(); toast(n ? n + ' Artikel in die Einkaufsliste verschoben' : 'Zuerst Artikel abhaken');
+    },
+    moveAllToShop: function () {
+      if (!state.memo.length) return;
+      const n = moveToShop(state.memo.map(function (i) { return i.id; }));
+      render(); toast(n + ' Artikel in die Einkaufsliste verschoben');
+    },
+    moveEditedToShop: function () {
+      actions.saveItem();
+      if (moveToShop([ui.editItemId])) { render(); toast('In die Einkaufsliste verschoben'); }
+    },
+    moveEditedToMemo: function () {
+      actions.saveItem();
+      const it = state.shopping.find(function (x) { return x.id === ui.editItemId; });
+      if (!it) return;
+      state.shopping = state.shopping.filter(function (x) { return x.id !== it.id; });
+      state.memo.push({ id: uid(), key: L.itemKey(it.name, it.unit), name: it.name, qty: it.qty, unit: it.unit, cat: it.cat, from: [], source: 'manual', checked: false });
+      save(); render(); toast(it.name + ' ist auf der Merkliste');
     },
     wake: function () { toggleWake(); },
-    shareShop: function () {
-      shareText('Einkaufsliste', L.shoppingToText(state.shopping, state.settings.catOrder, 'Einkaufsliste ' + L.formatDay(today()).slice(3)));
+    shareList: function () {
+      const k = curKind();
+      shareText(LIST_NAME[k], L.shoppingToText(listOf(k), state.settings.catOrder, LIST_NAME[k] + ' ' + L.formatDay(today()).slice(3)));
     },
-    pasteShop: function () { openPaste('shop'); },
+    pasteList: function () { openPaste(curKind()); },
     pasteRecipe: function () { openPaste('recipe'); },
     pasteApply: function () { applyPaste(); },
     photoRecipe: function () { freeOcr(); ui.ocr = { name: '', servings: null, ing: '', notes: '' }; openPhotoDialog(); },
@@ -990,7 +1059,7 @@
     },
     importBtn: function () { $('#importFile').click(); },
     wipe: function () {
-      if (!confirm('Wirklich alle Rezepte, Pläne und die Einkaufsliste löschen?')) return;
+      if (!confirm('Wirklich alle Rezepte, Pläne, die Einkaufsliste und die Merkliste löschen?')) return;
       if (!confirm('Sicher? Das lässt sich nicht rückgängig machen.')) return;
       state = defaultState(); save(); closeModal(); render();
     }
@@ -1005,7 +1074,7 @@
     if (ui.addCatTouched && cat !== L.guessCategory(p.name, state.settings.catOverrides)) {
       state.settings.catOverrides[L.mergeKey(p.name)] = cat;
     }
-    state.shopping.push({ id: uid(), key: L.itemKey(p.name, p.unit), name: p.name, qty: p.qty, unit: p.qty != null ? p.unit : '',
+    listOf(curKind()).push({ id: uid(), key: L.itemKey(p.name, p.unit), name: p.name, qty: p.qty, unit: p.qty != null ? p.unit : '',
       cat: cat, from: [], source: 'manual', checked: false });
     ui.addCatTouched = false;
     save(); render();
@@ -1103,7 +1172,7 @@
       if (g === 'pflege' || g === 'apotheke' || g === 'kleider') { moved++; return g; }
       return cat;
     }
-    state.shopping.forEach(function (i) { i.cat = recat(i.name, i.cat); });
+    state.shopping.concat(state.memo).forEach(function (i) { i.cat = recat(i.name, i.cat); });
     state.recipes.forEach(function (r) { (r.ingredients || []).forEach(function (i) { i.cat = recat(i.name, i.cat); }); });
     state.settings.catSplit = true;
     save();
