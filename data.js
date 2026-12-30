@@ -1,4 +1,4 @@
-/* Stammdaten: Kategorien, Stichwörter für die automatische Zuordnung, Einheiten, Beispielrezepte */
+/* Stammdaten: Kategorien, Stichwörter für die automatische Zuordnung, Einheiten */
 
 // Reihenfolge = Standard-Laufweg im Laden. In den Einstellungen änderbar.
 const CATEGORIES = [
@@ -11,7 +11,10 @@ const CATEGORIES = [
   { id: 'tiefkuehl', label: 'Tiefkühl',             color: '#26c6da' },
   { id: 'getraenke', label: 'Getränke',             color: '#7e57c2' },
   { id: 'suess',     label: 'Snacks & Süsses',      color: '#ec407a' },
-  { id: 'haushalt',  label: 'Haushalt & Drogerie',  color: '#78909c' },
+  { id: 'haushalt',  label: 'Haushaltsartikel',     color: '#78909c' },
+  { id: 'pflege',    label: 'Pflegeprodukte',       color: '#ba68c8' },
+  { id: 'apotheke',  label: 'Apotheke',             color: '#00897b' },
+  { id: 'kleider',   label: 'Kleider',              color: '#5c6bc0' },
   { id: 'sonstiges', label: 'Sonstiges',            color: '#9e9e9e' }
 ];
 
@@ -22,7 +25,7 @@ const CATEGORY_KEYWORDS = {
     'sellerie', 'spinat', 'pilz', 'champignon', 'kürbis', 'fenchel', 'kohl', 'randen', 'radiesli', 'avocado',
     'apfel', 'äpfel', 'birne', 'banane', 'zitrone', 'limette', 'orange', 'beere', 'trauben', 'kiwi', 'mango',
     'ingwer', 'petersilie', 'basilikum', 'schnittlauch', 'koriander', 'rucola', 'frühlingszwiebel', 'mais',
-    'erbsen', 'bohnen frisch', 'chili', 'kräuter', 'dill', 'minze'],
+    'erbsen', 'bohnen frisch', 'chili', 'kräuter', 'dill', 'minze', 'schalotte'],
   brot: ['brot', 'zopf', 'brötchen', 'weggli', 'gipfeli', 'toast', 'tortilla', 'wrap', 'pita', 'fladenbrot',
     'blätterteig', 'kuchenteig', 'pizzateig', 'paniermehl'],
   milch: ['milch', 'rahm', 'sahne', 'butter', 'joghurt', 'jogurt', 'quark', 'käse', 'mozzarella', 'parmesan',
@@ -44,8 +47,22 @@ const CATEGORY_KEYWORDS = {
   suess: ['schokolade', 'chips', 'guetzli', 'kekse', 'bonbon', 'gummibär', 'riegel', 'popcorn', 'apéro'],
   haushalt: ['wc-papier', 'toilettenpapier', 'haushaltpapier', 'küchenpapier', 'abwaschmittel', 'spülmittel',
     'geschirrspül', 'tabs', 'waschmittel', 'weichspüler', 'putzmittel', 'reiniger', 'schwamm', 'abfallsack',
-    'kehrichtsack', 'alufolie', 'frischhaltefolie', 'backpapier', 'zahnpasta', 'zahnbürste', 'shampoo',
-    'duschgel', 'seife', 'deo', 'taschentücher', 'windeln', 'batterien', 'kerzen', 'servietten', 'wattestäbchen']
+    'kehrichtsack', 'alufolie', 'frischhaltefolie', 'backpapier', 'taschentücher', 'batterien', 'kerzen',
+    'servietten', 'glühbirne', 'leuchtmittel', 'entkalker', 'lappen', 'staubsaugerbeutel', 'gefrierbeutel',
+    'zündhölzer', 'feuerzeug', 'klebeband', 'putzlappen', 'wäscheklammer'],
+  pflege: ['shampoo', 'duschgel', 'seife', 'deo', 'zahnpasta', 'zahnbürste', 'zahnseide', 'mundspülung',
+    'wattestäbchen', 'wattepads', 'windeln', 'feuchttücher', 'gesichtscreme', 'tagescreme', 'nachtcreme', 'fettcreme', 'körpercreme', 'lotion', 'bodylotion', 'sonnencreme',
+    'sonnenschutz', 'rasier', 'rasierklingen', 'damenbinden', 'binden', 'tampons', 'slipeinlagen', 'haarspray',
+    'haargel', 'conditioner', 'haarspülung', 'lippenpflege', 'labello', 'nagellack', 'abschmink', 'make-up',
+    'parfum', 'handcreme', 'kontaktlinsen', 'pflegespülung', 'badezusatz'],
+  apotheke: ['medikament', 'tabletten', 'schmerzmittel', 'paracetamol', 'ibuprofen', 'aspirin', 'dafalgan',
+    'pflaster', 'verband', 'desinfektion', 'fieberthermometer', 'hustensirup', 'hustenbonbon', 'halstabletten',
+    'lutschtabletten', 'nasenspray', 'augentropfen', 'ohrentropfen', 'vitamin', 'magnesium', 'salbe', 'zeckenmittel',
+    'mückenspray', 'mückenschutz', 'antibiotikum', 'wundsalbe', 'kühlgel', 'elektrolyt'],
+  kleider: ['socken', 'strümpfe', 'strumpfhose', 'unterwäsche', 'unterhose', 'unterhemd', 't-shirt', 'shirt',
+    'hemd', 'bluse', 'hose', 'jeans', 'leggings', 'pullover', 'pulli', 'jacke', 'mantel', 'mütze', 'kappe',
+    'handschuhe', 'schal', 'schuhe', 'stiefel', 'finken', 'pyjama', 'kleid', 'jupe', 'gürtel', 'badehose',
+    'badeanzug', 'bikini', 'bh', 'regenjacke']
 };
 
 // Einheiten, die der Zutaten-Parser erkennt (Schreibweise wie im Rezept, Normalform rechts)
