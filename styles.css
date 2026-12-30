@@ -58,7 +58,7 @@ button { cursor: pointer; }
 
 .bottomnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface); border-top: 1px solid var(--line);
@@ -159,6 +159,7 @@ label.field > span { display: block; font-size: .85rem; color: var(--muted); mar
 .item .qt { color: var(--muted); font-size: .88rem; }
 .item.done .nm { text-decoration: line-through; color: var(--muted); }
 .item.done { opacity: .65; }
+.item .move { color: var(--accent); }
 
 /* Dialog */
 .modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
