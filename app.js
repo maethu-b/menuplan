@@ -73,10 +73,14 @@
       plan: cleanPlan(s.plan),
       shopping: (Array.isArray(s.shopping) ? s.shopping : []).filter(function (i) { return i && typeof i === 'object' && i.name; }).map(cleanItem),
       settings: { people: int(st.people, d.settings.people, 1, 20), catOrder: Array.isArray(st.catOrder) ? st.catOrder : d.settings.catOrder,
-        catOverrides: overrides, samplesRemoved: !!st.samplesRemoved }
+        catOverrides: overrides, samplesRemoved: !!st.samplesRemoved, catSplit: !!st.catSplit }
     };
     const order = (out.settings.catOrder || []).filter(function (id) { return CAT[id]; });
-    CATEGORIES.forEach(function (c) { if (order.indexOf(c.id) < 0) order.push(c.id); });
+    CATEGORIES.forEach(function (c, idx) {
+      if (order.indexOf(c.id) >= 0) return;
+      const prev = idx > 0 ? order.indexOf(CATEGORIES[idx - 1].id) : -1;
+      if (prev >= 0) order.splice(prev + 1, 0, c.id); else order.push(c.id);
+    });
     out.settings.catOrder = order;
     out.settings.catOverrides = out.settings.catOverrides || {};
     return out;
@@ -450,7 +454,7 @@
       '<div class="btn-row"><button class="btn" data-a="export">Backup exportieren</button><button class="btn" data-a="importBtn">Backup importieren</button></div>' +
       '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
       '<div class="btn-row"><button class="btn danger" data-a="wipe">Alle Daten löschen</button></div>' +
-      '<p class="muted">Menüplan Version 1.5 &middot; ' + state.recipes.length + ' Rezepte</p>';
+      '<p class="muted">Menüplan Version 1.6 &middot; ' + state.recipes.length + ' Rezepte</p>';
     openModal('Einstellungen', h);
   }
   function catOrderHtml() {
@@ -1085,11 +1089,33 @@
     if (gone.length) setTimeout(function () { toast(gone.length === 1 ? '1 Beispielrezept entfernt' : gone.length + ' Beispielrezepte entfernt'); }, 400);
   }
 
+  // ---------- Einmalig (Version 1.6): «Haushalt & Drogerie» in Haushaltsartikel, Pflegeprodukte, Apotheke aufteilen ----------
+  // Artikel, die bisher unter Haushalt standen, werden neu erkannt. Von Hand gesetzte Kategorien bleiben.
+  function splitHouseholdCategory() {
+    if (state.settings.catSplit) return;
+    const ov = state.settings.catOverrides;
+    let moved = 0;
+    function recat(name, cat) {
+      if (cat !== 'haushalt') return cat;
+      const k = L.normName(name);
+      if (ov[k] || ov[L.mergeKey(k)]) return cat;
+      const g = L.guessCategory(name, null);
+      if (g === 'pflege' || g === 'apotheke' || g === 'kleider') { moved++; return g; }
+      return cat;
+    }
+    state.shopping.forEach(function (i) { i.cat = recat(i.name, i.cat); });
+    state.recipes.forEach(function (r) { (r.ingredients || []).forEach(function (i) { i.cat = recat(i.name, i.cat); }); });
+    state.settings.catSplit = true;
+    save();
+    if (moved) setTimeout(function () { toast(moved + ' Artikel in die neuen Kategorien verschoben'); }, 900);
+  }
+
   // ---------- Start ----------
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Modus optional */ }); });
   }
   if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () { /* egal */ }); }
   removeOldSamples();
+  splitHouseholdCategory();
   render();
 })();
